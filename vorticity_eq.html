@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Vorticity Equation Widget</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MathJax for rendering the equations -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            },
+            startup: {
+                pageReady: () => {
+                    return MathJax.startup.defaultPageReady().then(() => {
+                        // Render dynamically inserted math on first load
+                        if (window.MathJax.typesetPromise) {
+                            MathJax.typesetPromise([document.getElementById('text-content')]);
+                        }
+                    });
+                }
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .eq-view { display: none; }
+        .eq-view.active { display: block; }
+        canvas { 
+            background: #f8fafc; 
+            border-radius: 0.5rem; 
+            border: 1px solid #e2e8f0; 
+            width: 100%; 
+            max-width: 400px;
+            box-shadow: inset 0 2px 4px 0 rgb(0 0 0 / 0.05);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+<div class="max-w-5xl w-full bg-white shadow-xl rounded-2xl overflow-hidden">
+    <!-- Header -->
+    <div class="bg-blue-600 text-white p-6 md:px-10">
+        <h1 class="text-3xl font-bold tracking-tight">The Vorticity Equation</h1>
+        <p class="mt-2 text-blue-100 text-lg">Interactive guide to the mechanisms governing absolute vorticity</p>
+    </div>
+
+    <!-- Equation Display Area -->
+    <div class="px-6 py-8 bg-slate-50 border-b border-gray-200 text-center overflow-x-auto">
+        <!-- Tab 1 Equation -->
+        <div id="eq-1" class="eq-view active text-lg md:text-xl">
+            $$ \frac{D}{Dt}(\zeta + f) = \color{#2563eb}{ -(\zeta + f)\left(\frac{\partial u}{\partial x} + \frac{\partial v}{\partial y}\right) } - \left(\frac{\partial w}{\partial x}\frac{\partial v}{\partial z} - \frac{\partial w}{\partial y}\frac{\partial u}{\partial z}\right) + \frac{1}{\rho^2}\left(\frac{\partial \rho}{\partial x}\frac{\partial p}{\partial y}\right) $$
+        </div>
+        <!-- Tab 2 Equation -->
+        <div id="eq-2" class="eq-view text-lg md:text-xl">
+            $$ \frac{D}{Dt}(\zeta + f) = -(\zeta + f)\left(\frac{\partial u}{\partial x} + \frac{\partial v}{\partial y}\right) \color{#2563eb}{ - \left(\frac{\partial w}{\partial x}\frac{\partial v}{\partial z} - \frac{\partial w}{\partial y}\frac{\partial u}{\partial z}\right) } + \frac{1}{\rho^2}\left(\frac{\partial \rho}{\partial x}\frac{\partial p}{\partial y}\right) $$
+        </div>
+        <!-- Tab 3 Equation -->
+        <div id="eq-3" class="eq-view text-lg md:text-xl">
+            $$ \frac{D}{Dt}(\zeta + f) = -(\zeta + f)\left(\frac{\partial u}{\partial x} + \frac{\partial v}{\partial y}\right) - \left(\frac{\partial w}{\partial x}\frac{\partial v}{\partial z} - \frac{\partial w}{\partial y}\frac{\partial u}{\partial z}\right) \color{#2563eb}{ + \frac{1}{\rho^2}\left(\frac{\partial \rho}{\partial x}\frac{\partial p}{\partial y}\right) } $$
+        </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="flex border-b border-gray-200 bg-white">
+        <button id="tab-btn-1" class="flex-1 py-4 text-center font-semibold text-blue-600 border-b-2 border-blue-600 hover:bg-gray-50 focus:outline-none transition" onclick="selectTab(1)">
+            1. Divergence Term
+        </button>
+        <button id="tab-btn-2" class="flex-1 py-4 text-center text-gray-500 hover:bg-gray-50 focus:outline-none border-b-2 border-transparent transition" onclick="selectTab(2)">
+            2. Tilting Term
+        </button>
+        <button id="tab-btn-3" class="flex-1 py-4 text-center text-gray-500 hover:bg-gray-50 focus:outline-none border-b-2 border-transparent transition" onclick="selectTab(3)">
+            3. Solenoidal Term
+        </button>
+    </div>
+
+    <!-- Interactive Content Area -->
+    <div class="p-6 md:p-10 flex flex-col md:flex-row gap-10 bg-white">
+        
+        <!-- Explanation Text -->
+        <div class="flex-1 space-y-4" id="text-content">
+            <!-- Populated by JS -->
+        </div>
+
+        <!-- Visualization Canvas -->
+        <div class="flex-1 flex flex-col items-center space-y-4">
+            <canvas id="simCanvas" width="400" height="300"></canvas>
+            <div id="controls" class="flex flex-wrap justify-center gap-3 w-full">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // --- Data Definitions for Each Term ---
+    const contents = {
+        1: {
+            html: `
+                <h2 class="text-2xl font-bold text-gray-800">The Divergence Term</h2>
+                <p class="text-gray-600 leading-relaxed mt-2">
+                    The concentration or dilution of vorticity by the divergence field is the fluid analog of the change in angular velocity resulting from a change in the moment of inertia of a solid body when angular momentum is conserved.
+                </p>
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-4 rounded text-gray-700 space-y-3">
+                    <p><strong>Divergent Flow:</strong> The area enclosed by a chain of fluid parcels increases with time. If circulation is conserved, the absolute vorticity must decrease (it gets <em>diluted</em>).</p>
+                    <p><strong>Convergent Flow:</strong> The area enclosed decreases with time, and the vorticity gets <em>concentrated</em> (it spins up).</p>
+                </div>
+                <p class="text-sm text-gray-500 italic mt-4">Note: This mechanism is very important in synoptic-scale disturbances.</p>
+            `,
+            controls: `
+                <button class="px-5 py-2.5 bg-blue-600 text-white font-medium text-sm rounded-lg hover:bg-blue-700 transition shadow" onclick="t1_converge()">Simulate Convergence</button> 
+                <button class="px-5 py-2.5 border border-blue-600 text-blue-600 font-medium text-sm rounded-lg hover:bg-blue-50 transition shadow" onclick="t1_diverge()">Simulate Divergence</button>
+            `
+        },
+        2: {
+            html: `
+                <h2 class="text-2xl font-bold text-gray-800">The Tilting / Twisting Term</h2>
+                <p class="text-gray-600 leading-relaxed mt-2">
+                    This term represents vertical vorticity generated by the tilting of horizontally oriented components of vorticity into the vertical by a nonuniform vertical motion field.
+                </p>
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-4 rounded text-gray-700 space-y-3">
+                    <p>Consider a region where the y-component of velocity increases with height ($\\partial v/\\partial z > 0$), creating shear vorticity oriented horizontally.</p>
+                    <p>If there is a vertical motion field where updraft $w$ decreases with increasing $x$ ($\\partial w/\\partial x < 0$), advection will tilt the horizontal vorticity vector upwards.</p>
+                </div>
+                <p class="text-gray-800 font-semibold mt-4">Result: Generation of positive vertical vorticity.</p>
+            `,
+            controls: `
+                <button class="px-5 py-2.5 bg-blue-600 text-white font-medium text-sm rounded-lg hover:bg-blue-700 transition shadow" onclick="t2_play()">Apply Updraft</button> 
+                <button class="px-5 py-2.5 border border-gray-300 text-gray-700 font-medium text-sm rounded-lg hover:bg-gray-50 transition shadow" onclick="t2_reset()">Reset</button>
+            `
+        },
+        3: {
+            html: `
+                <h2 class="text-2xl font-bold text-gray-800">The Solenoidal Term</h2>
+                <p class="text-gray-600 leading-relaxed mt-2">
+                    This is just the microscopic equivalent of the solenoidal term in the circulation theorem.
+                </p>
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-4 rounded text-gray-700 space-y-3">
+                    <p>It represents the limit of the solenoidal term in the circulation theorem divided by the area when the area goes to zero.</p>
+                    <p>Visually, it demonstrates how intersecting gradients of density ($\\rho$) and pressure ($p$) directly force rotation, creating a baroclinic torque.</p>
+                </div>
+            `,
+            controls: `
+                <button class="px-5 py-2.5 bg-blue-600 text-white font-medium text-sm rounded-lg hover:bg-blue-700 transition shadow" onclick="t3_play()">Show Circulation</button> 
+                <button class="px-5 py-2.5 border border-gray-300 text-gray-700 font-medium text-sm rounded-lg hover:bg-gray-50 transition shadow" onclick="t3_reset()">Reset</button>
+            `
+        }
+    };
+
+    // --- Global State ---
+    let currentTab = 1;
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Canvas State Variables
+    let t1_radius = 110, t1_targetRadius = 110, t1_angle = 0;
+    let t2_tiltAngle = 0, t2_targetTilt = 0;
+    let t3_rotAngle = 0, t3_speed = 0, t3_animating = false;
+
+    // --- Core Logic ---
+    function selectTab(tab) {
+        currentTab = tab;
+        
+        // Update UI Tabs
+        for (let i = 1; i <= 3; i++) {
+            const btn = document.getElementById('tab-btn-' + i);
+            const eq = document.getElementById('eq-' + i);
+            if (i === tab) {
+                btn.classList.add('border-blue-600', 'text-blue-600', 'font-semibold');
+                btn.classList.remove('text-gray-500', 'border-transparent');
+                eq.classList.add('active');
+            } else {
+                btn.classList.remove('border-blue-600', 'text-blue-600', 'font-semibold');
+                btn.classList.add('text-gray-500', 'border-transparent');
+                eq.classList.remove('active');
+            }
+        }
+        
+        // Inject HTML and re-run MathJax
+        document.getElementById('text-content').innerHTML = contents[tab].html;
+        document.getElementById('controls').innerHTML = contents[tab].controls;
+        
+        if (window.MathJax && window.MathJax.typesetPromise) {
+            MathJax.typesetPromise([document.getElementById('text-content')]).catch((err) => console.log(err.message));
+        }
+
+        // Reset all canvas states
+        t1_radius = 110; t1_targetRadius = 110; t1_angle = 0;
+        t2_tiltAngle = 0; t2_targetTilt = 0;
+        t3_rotAngle = 0; t3_speed = 0; t3_animating = false;
+    }
+
+    // --- Interaction Functions ---
+    function t1_converge() { t1_targetRadius = 60; }
+    function t1_diverge() { t1_targetRadius = 130; }
+    function t2_play() { t2_targetTilt = 0.7; }
+    function t2_reset() { t2_targetTilt = 0; }
+    function t3_play() { t3_animating = true; }
+    function t3_reset() { t3_animating = false; t3_rotAngle = 0; t3_speed = 0; }
+
+    // --- Arrow Drawing Helper ---
+    function drawArrow(ctx, fromx, fromy, tox, toy, color, width) {
+        const headlen = Math.max(8, width * 2);
+        const angle = Math.atan2(toy - fromy, tox - fromx);
+        
+        ctx.beginPath();
+        ctx.moveTo(fromx, fromy);
+        ctx.lineTo(tox, toy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.moveTo(tox, toy);
+        ctx.lineTo(tox - headlen * Math.cos(angle - Math.PI / 6), toy - headlen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(tox - headlen * Math.cos(angle + Math.PI / 6), toy - headlen * Math.sin(angle + Math.PI / 6));
+        ctx.fillStyle = color;
+        ctx.fill();
+    }
+
+    // --- Canvas Rendering Loop ---
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        if (currentTab === 1) {
+            // == DIVERGENCE / CONVERGENCE ==
+            // Calculate smooth radius transition
+            t1_radius += (t1_targetRadius - t1_radius) * 0.05;
+            
+            // Conservation of Angular Momentum proxy (Omega ~ 1/r^2)
+            let omega = 250 / (t1_radius * t1_radius); 
+            t1_angle += omega;
+            
+            ctx.save();
+            ctx.translate(200, 140);
+            
+            // Draw expansion/contraction arrows
+            if (Math.abs(t1_targetRadius - t1_radius) > 1) {
+                let dir = t1_targetRadius > t1_radius ? 1 : -1;
+                for (let i = 0; i < 4; i++) {
+                    let a = (i / 4) * Math.PI * 2 + Math.PI/4;
+                    let r1 = t1_radius + 15 * dir;
+                    let r2 = t1_radius + 40 * dir;
+                    drawArrow(ctx, Math.cos(a)*r1, Math.sin(a)*r1, Math.cos(a)*r2, Math.sin(a)*r2, 'rgba(16, 185, 129, 0.4)', 4);
+                }
+            }
+
+            ctx.rotate(t1_angle);
+            
+            // Draw parcel boundary (dashed circle)
+            ctx.beginPath();
+            ctx.setLineDash([8, 8]);
+            ctx.arc(0, 0, t1_radius, 0, Math.PI * 2);
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Draw fluid parcels
+            ctx.fillStyle = '#ef4444';
+            for (let i = 0; i < 8; i++) {
+                let a = (i / 8) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.arc(Math.cos(a) * t1_radius, Math.sin(a) * t1_radius, 8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Label
+            ctx.fillStyle = '#64748b';
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Top-down view: Changing area alters spin speed', 200, 280);
+
+        } else if (currentTab === 2) {
+            // == TILTING / TWISTING ==
+            t2_tiltAngle += (t2_targetTilt - t2_tiltAngle) * 0.05;
+            
+            // Background Ground
+            ctx.beginPath();
+            ctx.moveTo(40, 240); ctx.lineTo(360, 240);
+            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.stroke();
+            
+            // Updraft arrows (w decreasing with x)
+            drawArrow(ctx, 120, 230, 120, 60, 'rgba(59, 130, 246, 0.5)', 12); // Strong updraft
+            drawArrow(ctx, 280, 230, 280, 150, 'rgba(59, 130, 246, 0.5)', 6);  // Weak updraft
+            
+            ctx.fillStyle = '#1d4ed8'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('Strong w (updraft)', 120, 255);
+            ctx.fillText('Weak w', 280, 255);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText('∂w/∂x < 0', 200, 50);
+
+            // Vorticity Vector (Double Arrow)
+            ctx.save();
+            ctx.translate(200, 200 - t2_tiltAngle * 60); 
+            ctx.rotate(t2_tiltAngle); // Rotates clockwise, lifting left side up
+            
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-70, -8, 140, 16);
+            // Arrow Head 1
+            ctx.beginPath(); ctx.moveTo(-70, -22); ctx.lineTo(-100, 0); ctx.lineTo(-70, 22); ctx.fill();
+            // Arrow Head 2 (To indicate it's a vorticity vector)
+            ctx.beginPath(); ctx.moveTo(-40, -22); ctx.lineTo(-70, 0); ctx.lineTo(-40, 22); ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = '#64748b'; ctx.font = '14px sans-serif';
+            ctx.fillText('Side view: Updraft gradient tilts horizontal vorticity', 200, 285);
+
+        } else if (currentTab === 3) {
+            // == SOLENOIDAL ==
+            
+            // Draw Isobars (Constant Pressure - Horizontal)
+            ctx.lineWidth = 2;
+            for(let i=0; i<4; i++) {
+                ctx.beginPath(); ctx.moveTo(60, 70 + i*45); ctx.lineTo(340, 70 + i*45);
+                ctx.strokeStyle = '#93c5fd'; ctx.stroke();
+                ctx.fillStyle = '#2563eb'; ctx.font = '14px sans-serif'; ctx.textAlign = 'right';
+                ctx.fillText('P' + (4-i), 50, 75 + i*45);
+            }
+            
+            // Draw Isopycnals (Constant Density - Tilted)
+            for(let i=0; i<5; i++) {
+                ctx.beginPath(); ctx.moveTo(130 + i*40, 40); ctx.lineTo(70 + i*40, 240);
+                ctx.strokeStyle = '#fca5a5'; ctx.stroke();
+                ctx.fillStyle = '#dc2626'; ctx.textAlign = 'left';
+                ctx.fillText('ρ' + (5-i), 135 + i*40, 35); // ρ5 is heaviest
+            }
+            
+            // Circulation Animation
+            if (t3_animating) {
+                t3_speed = Math.min(t3_speed + 0.002, 0.12);
+                t3_rotAngle += t3_speed;
+                
+                ctx.save();
+                ctx.translate(200, 140);
+                ctx.rotate(t3_rotAngle); // Heavy fluid falls, light fluid rises -> rotation
+                
+                ctx.beginPath();
+                ctx.arc(0, 0, 50, 0, Math.PI * 1.5);
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 5;
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(0, -60); ctx.lineTo(-15, -50); ctx.lineTo(15, -50);
+                ctx.fillStyle = '#10b981';
+                ctx.fill();
+                
+                ctx.restore();
+            }
+
+            ctx.fillStyle = '#64748b'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('Side view: Misaligned gradients generate rotation', 200, 285);
+        }
+        
+        requestAnimationFrame(draw);
+    }
+
+    // --- Initialization ---
+    document.addEventListener("DOMContentLoaded", () => {
+        selectTab(1);
+        requestAnimationFrame(draw);
+    });
+</script>
+
+</body>
+</html>
